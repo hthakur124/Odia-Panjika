@@ -18,11 +18,12 @@
     <string name="settings_text_extra_large">ଅତି ବଡ଼</string>
     <string name="settings_theme_color_title">ଥିମ୍ ରଙ୍ଗ • Theme Color</string>
     <string name="settings_contact_title">ସମ୍ପର୍କ ଓ ସହାୟତା • Contact</string>
-    <string name="settings_contact_email">odiapanjika.help@gmail.com</string>
+    <string name="settings_contact_email">odiaechoes@gmail.com</string>
     <string name="email_copied_feedback">ଇମେଲ୍ କପି ହେଲା • Email copied</string>
     <string name="settings_privacy_title">ଗୋପନୀୟତା ନୀତି • Privacy Policy</string>
     <string name="settings_privacy_subtitle">ବିଜ୍ଞାପନ ଓ ତଥ୍ୟ ସୁରକ୍ଷା ସୂଚନା</string>
-    <string name="btn_view_privacy_policy">View Privacy Policy</string>
+    <string name="privacy_policy_url">https://odiaechoes.blogspot.com/2026/11/privacy-policy-odia-panjika-root.html</string>
+    <string name="btn_view_privacy_policy">Privacy Policy</string>
     <string name="btn_ad_privacy_options">Ad Privacy Settings</string>
     <string name="btn_google_ads_policy">Google Ads Privacy Policy</string>
     <string name="btn_close">Close</string>
@@ -46,7 +47,16 @@
     <string name="legend_sunday">ରବିବାର</string>
     <string name="legend_holiday">ଛୁଟି</string>
     <string name="legend_festival">ପର୍ବ</string>
+    <string name="legend_sankranti">ସଂକ୍ରାନ୍ତି</string>
+    <string name="legend_amavasya">ଅମାବାସ୍ୟା</string>
+    <string name="legend_purnima">ପୂର୍ଣ୍ଣିମା</string>
+    <string name="legend_ekadashi">ଏକାଦଶୀ</string>
+    <string name="legend_today">ଆଜି</string>
     <string name="legend_reminder">ରିମାଇଣ୍ଡର</string>
+    <string name="label_upcoming_prefix">ଆଗାମୀ:</string>
+    <string name="label_today_tithi_prefix">ତିଥି:</string>
+    <string name="label_today_nakshatra_prefix">ନକ୍ଷତ୍ର:</string>
+    <string name="label_today_rashi_prefix">ରାଶି:</string>
 
     <string name="section_upcoming_festivals">ଆଗାମୀ ପର୍ବ</string>
     <string name="empty_month_festivals">ଏହି ମାସରେ କୌଣସି ପ୍ରମୁଖ ପର୍ବ ନାହିଁ</string>

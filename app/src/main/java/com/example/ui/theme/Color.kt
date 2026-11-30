@@ -25,6 +25,17 @@ val CreamSurface = Color(0xFFFFFFFF)        // Crisp white calendar day tiles & 
 val CreamSurfaceVariant = Color(0xFFF5ECDA) // Subtle parchment accent
 val CreamOutline = Color(0xFFE8DAC0)        // Soft border
 
+// Calendar Special Day Marker Tokens (matching Odia Panjika reference)
+val SankrantiGreen = Color(0xFF147A3B)      // Deep auspicious green for Sankranti
+val SankrantiGoldText = Color(0xFFFFD54F)   // Crisp gold numeral on green Sankranti tile
+val PurnimaTint = Color(0xFFFFF4C7)         // Soft pale warm gold tint for Purnima
+val PurnimaMoonFill = Color(0xFFFFC107)     // Golden full moon dot fill
+val PurnimaMoonBorder = Color(0xFFC98200)   // Warm amber full moon dot ring
+val AmavasyaInk = Color(0xFF1E2235)         // Deep midnight navy dot for Amavasya
+val EkadashiTint = Color(0xFFE3F5F2)        // Soft mint-teal tint for Ekadashi
+val EkadashiCrescent = Color(0xFF0F766E)    // Teal crescent moon marker for Ekadashi
+val FestivalBarOrange = Color(0xFFF59E0B)   // Clean orange underline bar for festivals
+
 // High-Contrast Crisp Inks
 val InkPrimary = Color(0xFF1C1210)          // Rich dark espresso for maximum readability
 val InkSecondary = Color(0xFF56433E)        // Clear readable muted ink

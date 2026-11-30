@@ -34,6 +34,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,12 +48,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
 import com.example.ads.AdMobBannerAd
 import com.example.ads.AdMobManager
 import com.example.data.FestivalFilter
+import com.example.data.GoogleSheetSyncConfig
 import com.example.ui.components.AddReminderDialog
 import com.example.ui.components.DayDetailBottomSheet
 import com.example.ui.screens.CalendarScreen
@@ -61,6 +66,7 @@ import com.example.ui.screens.RemindersScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.LocalOdiaColors
 import com.example.ui.theme.OdiaCalendarTheme
+import kotlinx.coroutines.delay
 
 enum class OdiaTab(
     val routeId: String,
@@ -99,6 +105,18 @@ fun OdiaCalendarApp(
     viewModel: OdiaCalendarViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Automatically check Google Sheet whenever app returns to foreground and periodically while open
+    LaunchedEffect(lifecycleOwner, viewModel) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.syncGoogleSheetIfDue(force = false)
+            while (true) {
+                delay(GoogleSheetSyncConfig.AUTO_SYNC_INTERVAL_MS)
+                viewModel.syncGoogleSheetIfDue(force = false)
+            }
+        }
+    }
 
     OdiaCalendarTheme(
         themePalette = uiState.themePalette,

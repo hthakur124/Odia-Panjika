@@ -19,18 +19,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -39,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,10 +73,11 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalOdiaColors.current
+    val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val supportEmail = stringResource(R.string.settings_contact_email)
+    val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
     var showEmailCopied by remember { mutableStateOf(false) }
-    var showPrivacyDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(showEmailCopied) {
         if (showEmailCopied) {
@@ -230,10 +228,15 @@ fun SettingsScreen(
                         }
                     }
 
-                    // Privacy Policy & Ad Preferences Card (Google Play / AdMob compliant)
+                    // Privacy Policy Link & Ad Preferences Card
                     PrivacyPolicyCard(
                         isPrivacyOptionsRequired = isPrivacyOptionsRequired,
-                        onOpenPrivacyPolicy = { showPrivacyDialog = true },
+                        onOpenPrivacyPolicy = {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyPolicyUrl))
+                                context.startActivity(intent)
+                            }
+                        },
                         onOpenAdPrivacySettings = onOpenAdPrivacySettings
                     )
 
@@ -247,13 +250,6 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-
-    if (showPrivacyDialog) {
-        PrivacyPolicyDialog(
-            supportEmail = supportEmail,
-            onDismiss = { showPrivacyDialog = false }
-        )
     }
 }
 
@@ -329,6 +325,13 @@ private fun PrivacyPolicyCard(
                         color = colors.primary,
                         fontWeight = FontWeight.Bold
                     )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
 
                 if (isPrivacyOptionsRequired) {
@@ -354,107 +357,6 @@ private fun PrivacyPolicyCard(
             }
         }
     }
-}
-
-@Composable
-private fun PrivacyPolicyDialog(
-    supportEmail: String,
-    onDismiss: () -> Unit
-) {
-    val colors = LocalOdiaColors.current
-    val context = LocalContext.current
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.background,
-        shape = RoundedCornerShape(22.dp),
-        title = {
-            Text(
-                text = stringResource(R.string.settings_privacy_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.primary,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "Odia Panjika respects your privacy. All calendar reminders, text size choices, and theme color preferences are stored locally on your device and are never uploaded to our servers.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkPrimary
-                )
-                Text(
-                    text = "Advertising (Google AdMob)",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "This app uses Google AdMob to display banner advertisements. Google and its partners may collect and process your device Advertising ID, approximate location, app interaction events, and diagnostic logs to deliver and measure ads in accordance with Google's Privacy Policy.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkSecondary
-                )
-                Text(
-                    text = "Your Choices & Opt-Out",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "You can opt out of personalized ads anytime in Android Settings → Google → Ads, or update your consent preferences using Ad Privacy Settings where applicable.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkSecondary
-                )
-                Text(
-                    text = "Contact: $supportEmail",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.secondary,
-                    fontWeight = FontWeight.Bold
-                )
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            val intent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://policies.google.com/technologies/ads")
-                            )
-                            context.startActivity(intent)
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, colors.secondary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.btn_google_ads_policy),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.secondary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.height(48.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.btn_close),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.primary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    )
 }
 
 @Composable

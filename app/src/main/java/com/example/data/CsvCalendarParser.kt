@@ -49,6 +49,22 @@ object CsvCalendarParser {
         val shubhaCol = findColumn("shubha", "ଶୁଭ", fallbackIndex = 9)
         val sunriseCol = header.indexOfFirst { it.contains("sunrise") || it.contains("ସୂର୍ଯ୍ୟୋଦୟ") }
         val sunsetCol = header.indexOfFirst { it.contains("sunset") || it.contains("ସୂର୍ଯ୍ୟାସ୍ତ") }
+        val greenCol = header.indexOfFirst {
+            it.contains("green") || it.contains("sankranti") || it.contains("ସଂକ୍ରାନ୍ତି")
+        }
+        val amavasyaCol = header.indexOfFirst {
+            it.contains("amavasya") || it.contains("amabasya") || it.contains("ଅମାବାସ୍ୟା")
+        }
+        val purnimaCol = header.indexOfFirst {
+            it.contains("purnima") || it.contains("ପୂର୍ଣ୍ଣିମା")
+        }
+        val ekadashiCol = header.indexOfFirst {
+            it.contains("ekadashi") || it.contains("ekadasi") || it.contains("ଏକାଦଶୀ")
+        }
+        val specialMarkCol = header.indexOfFirst {
+            it.contains("color") || it.contains("colour") || it.contains("mark") ||
+                it.contains("highlight") || it.contains("special") || it.contains("tag")
+        }
 
         val entries = mutableListOf<OdiaDayEntry>()
         for (i in 1 until rows.size) {
@@ -63,15 +79,42 @@ object CsvCalendarParser {
                 OdiaFormatting.weekdayHeadersOdia.getOrElse(parsedDate.dayOfWeek - 1) { "" }
             }
             val chutiRaw = row.getOrNull(chutiCol)?.trim().orEmpty()
-            val isHoliday = chutiRaw.equals("yes", ignoreCase = true) ||
-                chutiRaw.equals("true", ignoreCase = true) ||
-                chutiRaw.equals("y", ignoreCase = true) ||
-                chutiRaw == "ହଁ"
+            val isHoliday = isTruthyCell(chutiRaw)
 
             val redRaw = row.getOrNull(redPrintCol)?.trim().orEmpty()
-            val isRedInPrint = redRaw.equals("y", ignoreCase = true) ||
-                redRaw.equals("yes", ignoreCase = true) ||
-                redRaw.equals("true", ignoreCase = true)
+            val specialRaw = if (specialMarkCol >= 0) {
+                row.getOrNull(specialMarkCol)?.trim().orEmpty().lowercase(Locale.US)
+            } else {
+                ""
+            }
+            val isRedInPrint = isTruthyCell(redRaw) ||
+                specialRaw.contains("red") ||
+                specialRaw.contains("maroon") ||
+                specialRaw.contains("holiday") ||
+                specialRaw.contains("ଛୁଟି")
+
+            val greenRaw = if (greenCol >= 0) row.getOrNull(greenCol)?.trim().orEmpty() else ""
+            val isGreenMark = isTruthyCell(greenRaw) ||
+                specialRaw.contains("green") ||
+                specialRaw.contains("sankranti") ||
+                specialRaw.contains("ସଂକ୍ରାନ୍ତି")
+
+            val amavasyaRaw = if (amavasyaCol >= 0) row.getOrNull(amavasyaCol)?.trim().orEmpty() else ""
+            val isAmavasyaMark = isTruthyCell(amavasyaRaw) ||
+                specialRaw.contains("amavasya") ||
+                specialRaw.contains("amabasya") ||
+                specialRaw.contains("ଅମାବାସ୍ୟା")
+
+            val purnimaRaw = if (purnimaCol >= 0) row.getOrNull(purnimaCol)?.trim().orEmpty() else ""
+            val isPurnimaMark = isTruthyCell(purnimaRaw) ||
+                specialRaw.contains("purnima") ||
+                specialRaw.contains("ପୂର୍ଣ୍ଣିମା")
+
+            val ekadashiRaw = if (ekadashiCol >= 0) row.getOrNull(ekadashiCol)?.trim().orEmpty() else ""
+            val isEkadashiMark = isTruthyCell(ekadashiRaw) ||
+                specialRaw.contains("ekadashi") ||
+                specialRaw.contains("ekadasi") ||
+                specialRaw.contains("ଏକାଦଶୀ")
 
             val tithi = row.getOrNull(tithiCol)?.trim().orEmpty()
             val nakshatra = row.getOrNull(nakshatraCol)?.trim().orEmpty()
@@ -95,11 +138,24 @@ object CsvCalendarParser {
                     festival = festival,
                     shubhaDin = shubhaDin,
                     sunriseOverride = sunriseOverride,
-                    sunsetOverride = sunsetOverride
+                    sunsetOverride = sunsetOverride,
+                    isGreenMark = isGreenMark,
+                    isAmavasyaMark = isAmavasyaMark,
+                    isPurnimaMark = isPurnimaMark,
+                    isEkadashiMark = isEkadashiMark
                 )
             )
         }
-        return entries.sortedBy { it.date }
+        return entries
+            .associateBy { it.date.isoKey }
+            .values
+            .sortedBy { it.date }
+    }
+
+    private fun isTruthyCell(raw: String): Boolean {
+        val value = raw.trim().lowercase(Locale.US)
+        if (value.isEmpty()) return false
+        return value !in setOf("no", "n", "false", "0", "-", "na", "n/a", "none", "ନା", "ନାହିଁ")
     }
 
     internal fun parseDate(raw: String): CalendarDate? {
@@ -112,7 +168,7 @@ object CsvCalendarParser {
             val firstNum = dashParts[0].toIntOrNull()
             val secondMonth = monthAbbrMap[dashParts[1].lowercase(Locale.US)]
             val thirdNum = dashParts[2].toIntOrNull()
-            if (firstNum != null && secondMonth != null && thirdNum != null) {
+            if (firstNum != null && secondMonth != null && thirdNum != null && firstNum in 1..31) {
                 return CalendarDate(year = thirdNum, month = secondMonth, day = firstNum)
             }
 
@@ -125,7 +181,7 @@ object CsvCalendarParser {
             }
         }
 
-        // Format 3: dd/MM/yyyy
+        // Format 3: dd/MM/yyyy or yyyy/MM/dd
         val slashParts = text.split("/")
         if (slashParts.size == 3) {
             val p0 = slashParts[0].toIntOrNull()
@@ -138,6 +194,23 @@ object CsvCalendarParser {
                 if (p0 > 1900 && p1 in 1..12 && p2 in 1..31) {
                     return CalendarDate(year = p0, month = p1, day = p2)
                 }
+            }
+        }
+
+        // Format 4: dd MMM yyyy (e.g., 14 Jan 2027) or MMM dd, yyyy (e.g., Jan 14, 2027)
+        val spaceParts = text.replace(",", " ").split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (spaceParts.size == 3) {
+            val dayFirst = spaceParts[0].toIntOrNull()
+            val monthSecond = monthAbbrMap[spaceParts[1].lowercase(Locale.US)]
+            val yearThird = spaceParts[2].toIntOrNull()
+            if (dayFirst != null && dayFirst in 1..31 && monthSecond != null && yearThird != null && yearThird > 1900) {
+                return CalendarDate(year = yearThird, month = monthSecond, day = dayFirst)
+            }
+
+            val monthFirst = monthAbbrMap[spaceParts[0].lowercase(Locale.US)]
+            val daySecond = spaceParts[1].toIntOrNull()
+            if (monthFirst != null && daySecond != null && daySecond in 1..31 && yearThird != null && yearThird > 1900) {
+                return CalendarDate(year = yearThird, month = monthFirst, day = daySecond)
             }
         }
         return null

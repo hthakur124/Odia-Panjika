@@ -1,14 +1,22 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.CalendarDate
 import com.example.data.CalendarReminder
 import com.example.data.FestivalFilter
+import com.example.data.GoogleSheetSyncConfig
 import com.example.data.OdiaCalendarRepository
 import com.example.data.OdiaDayEntry
 import com.example.data.OdiaFormatting
+import com.example.data.SheetSyncResult
 import com.example.data.SolarCalculator
 import com.example.data.SolarTimes
 import com.example.ui.theme.OdiaTextSizeOption
@@ -19,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class ReminderDraft(
     val date: CalendarDate,
@@ -90,28 +99,109 @@ class OdiaCalendarViewModel(application: Application) : AndroidViewModel(applica
     private val _uiState = MutableStateFlow(OdiaCalendarUiState())
     val uiState: StateFlow<OdiaCalendarUiState> = _uiState.asStateFlow()
 
+    @Volatile
+    private var currentContentHash: String? = null
+
+    @Volatile
+    private var lastSyncAttemptElapsedMs: Long = 0L
+
+    private val isSyncInFlight = AtomicBoolean(false)
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
     init {
         loadCalendarData()
         observeReminders()
         observeAppearancePreferences()
+        registerNetworkAutoSync(application.applicationContext)
     }
 
     private fun loadCalendarData() {
         viewModelScope.launch {
-            val entries = repository.loadCalendarEntries()
-            val byKey = entries.associateBy { it.date.isoKey }
+            val loaded = repository.loadInitialCalendarData()
+            currentContentHash = loaded.contentHash
+            val byKey = loaded.entries.associateBy { it.date.isoKey }
             val today = CalendarDate.today()
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    allEntries = entries,
+                    allEntries = loaded.entries,
                     entriesByKey = byKey,
                     currentYear = today.year,
                     currentMonth = today.month,
                     selectedDate = today
                 )
             }
+            // Immediately check Google Sheet for any live updates right after initial load
+            syncGoogleSheetIfDue(force = true)
         }
+    }
+
+    /**
+     * Silently checks the configured Google Sheet for any edits and applies them live
+     * without resetting the user's current month, selected date, or open detail sheet.
+     */
+    fun syncGoogleSheetIfDue(force: Boolean = false) {
+        if (GoogleSheetSyncConfig.activeSheetUrls().isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && lastSyncAttemptElapsedMs > 0L && (now - lastSyncAttemptElapsedMs) < GoogleSheetSyncConfig.MIN_SYNC_COOLDOWN_MS) {
+            return
+        }
+        if (!isSyncInFlight.compareAndSet(false, true)) return
+
+        lastSyncAttemptElapsedMs = now
+        viewModelScope.launch {
+            try {
+                when (val result = repository.syncFromGoogleSheet(currentContentHash)) {
+                    is SheetSyncResult.Updated -> {
+                        currentContentHash = result.contentHash
+                        val updatedByKey = result.entries.associateBy { it.date.isoKey }
+                        _uiState.update { current ->
+                            current.copy(
+                                isLoading = false,
+                                allEntries = result.entries,
+                                entriesByKey = updatedByKey
+                            )
+                        }
+                    }
+                    SheetSyncResult.Unchanged,
+                    SheetSyncResult.SkippedNoUrl,
+                    is SheetSyncResult.Failed -> Unit
+                }
+            } finally {
+                isSyncInFlight.set(false)
+            }
+        }
+    }
+
+    private fun registerNetworkAutoSync(context: Context) {
+        if (GoogleSheetSyncConfig.activeSheetUrls().isEmpty()) return
+        runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    syncGoogleSheetIfDue(force = false)
+                }
+            }
+            cm.registerNetworkCallback(request, callback)
+            connectivityManager = cm
+            networkCallback = callback
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        val cm = connectivityManager
+        val cb = networkCallback
+        if (cm != null && cb != null) {
+            runCatching { cm.unregisterNetworkCallback(cb) }
+        }
+        connectivityManager = null
+        networkCallback = null
     }
 
     private fun observeReminders() {

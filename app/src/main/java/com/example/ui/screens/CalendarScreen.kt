@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -42,17 +44,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -328,6 +336,7 @@ private fun ReferenceStyleMonthGrid(
     onDateTapped: (CalendarDate) -> Unit
 ) {
     val colors = LocalOdiaColors.current
+    val today = remember { CalendarDate.today() }
     val firstDayOffset = CalendarDate.firstWeekdayOffsetSundayStart(year, month)
     val daysInMonth = CalendarDate.daysInMonth(year, month)
     val totalCells = ((firstDayOffset + daysInMonth + 6) / 7) * 7
@@ -374,6 +383,7 @@ private fun ReferenceStyleMonthGrid(
                     if (dayNum in 1..daysInMonth) {
                         val cellDate = CalendarDate(year, month, dayNum)
                         val entry = entriesByKey[cellDate.isoKey]
+                        val isToday = cellDate == today
                         val isSelected = cellDate == selectedDate
                         val isSunday = col == 0
                         val hasReminder = reminderDateKeys.contains(cellDate.isoKey)
@@ -382,6 +392,7 @@ private fun ReferenceStyleMonthGrid(
                             date = cellDate,
                             entry = entry,
                             isSunday = isSunday,
+                            isToday = isToday,
                             isSelected = isSelected,
                             hasReminder = hasReminder,
                             onClick = { onDateTapped(cellDate) },
@@ -405,6 +416,7 @@ private fun CalendarSquareDayTile(
     date: CalendarDate,
     entry: OdiaDayEntry?,
     isSunday: Boolean,
+    isToday: Boolean,
     isSelected: Boolean,
     hasReminder: Boolean,
     onClick: () -> Unit,
@@ -412,49 +424,62 @@ private fun CalendarSquareDayTile(
 ) {
     val colors = LocalOdiaColors.current
     val isFullMaroonHoliday = entry?.isFullMaroonHoliday == true
-    val isFullSaffronFestival = entry?.isFullSaffronFestival == true
+    val isSankranti = entry?.isSankranti == true
+    val isPurnima = entry?.isPurnima == true
+    val isAmavasya = entry?.isAmavasya == true
+    val isEkadashi = entry?.isEkadashi == true
+    val hasFestival = entry?.hasFestival == true
+
+    // Explicit Green sheet column takes green fill; Red holiday mark from sheet takes red fill;
+    // Regular festivals stay crisp white with a clean orange underline bar (no solid yellow fill).
+    val useGreenFill = (entry?.isGreenMark == true) || (isSankranti && !isFullMaroonHoliday)
+    val useRedFill = isFullMaroonHoliday && (entry?.isGreenMark != true)
+    val isDarkSolidTile = useRedFill || useGreenFill
 
     val targetBg = when {
-        isFullMaroonHoliday -> colors.holidayRed
-        isFullSaffronFestival -> colors.accent
+        useRedFill -> colors.holidayRed
+        useGreenFill -> colors.sankrantiGreen
+        isPurnima -> colors.purnimaTint
+        isEkadashi -> colors.ekadashiTint
         else -> colors.surface
     }
     val animatedBg by animateColorAsState(targetValue = targetBg, label = "square_tile_bg")
 
     val numeralColor = when {
-        isFullMaroonHoliday -> colors.pureWhite
+        useRedFill -> colors.pureWhite
+        useGreenFill -> colors.sankrantiGoldText
         isSunday -> colors.holidayRed
         else -> colors.inkPrimary
     }
 
     val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.04f else 1f,
+        targetValue = if (isSelected && !isToday) 1.03f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "square_tile_scale"
     )
 
-    // Crisp square tile styling (1:1 aspect ratio with refined 8.dp corners)
-    val squareShape = RoundedCornerShape(8.dp)
+    val squareShape = RoundedCornerShape(10.dp)
+    val showFestivalUnderline = hasFestival && !isDarkSolidTile && !isPurnima && !isAmavasya && !isEkadashi
 
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .scale(scale)
             .shadow(
-                elevation = if (isFullMaroonHoliday || isFullSaffronFestival) 2.5.dp else 1.dp,
+                elevation = if (isDarkSolidTile) 2.dp else 0.8.dp,
                 shape = squareShape,
-                ambientColor = Color.Black.copy(alpha = 0.08f),
-                spotColor = Color.Black.copy(alpha = 0.10f)
+                ambientColor = Color.Black.copy(alpha = 0.06f),
+                spotColor = Color.Black.copy(alpha = 0.08f)
             )
             .clip(squareShape)
             .background(animatedBg)
             .then(
-                if (isSelected) {
-                    Modifier.border(BorderStroke(2.5.dp, colors.secondary), squareShape)
-                } else if (!isFullMaroonHoliday && !isFullSaffronFestival) {
-                    Modifier.border(BorderStroke(0.7.dp, colors.outline.copy(alpha = 0.75f)), squareShape)
-                } else {
-                    Modifier
+                when {
+                    isToday -> Modifier.border(BorderStroke(2.dp, colors.todayOutline), squareShape)
+                    isSelected -> Modifier.border(BorderStroke(1.8.dp, colors.primary), squareShape)
+                    !isDarkSolidTile && !isPurnima && !isEkadashi ->
+                        Modifier.border(BorderStroke(0.6.dp, colors.outline.copy(alpha = 0.55f)), squareShape)
+                    else -> Modifier
                 }
             )
             .clickable(onClick = onClick)
@@ -464,32 +489,129 @@ private fun CalendarSquareDayTile(
         Text(
             text = OdiaFormatting.toOdiaDigits(date.day),
             style = MaterialTheme.typography.titleLarge,
-            fontSize = 21.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = numeralColor
         )
 
-        if (isFullMaroonHoliday && entry?.hasFestival == true) {
+        // Top-right lunar marker: Purnima (golden moon), Amavasya (dark dot), Ekadashi (teal crescent)
+        when {
+            isPurnima -> {
+                PurnimaMoonIcon(
+                    fillColor = colors.purnimaMoonFill,
+                    borderColor = if (isDarkSolidTile) colors.pureWhite else colors.purnimaMoonBorder,
+                    size = 9.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 4.dp, end = 4.dp)
+                )
+            }
+            isAmavasya -> {
+                AmavasyaDotIcon(
+                    dotColor = colors.amavasyaInk,
+                    ringColor = if (isDarkSolidTile) colors.pureWhite else null,
+                    size = 8.5.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 4.dp, end = 4.dp)
+                )
+            }
+            isEkadashi -> {
+                EkadashiCrescentIcon(
+                    color = if (isDarkSolidTile) colors.pureWhite else colors.ekadashiCrescent,
+                    size = 10.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 4.dp, end = 4.dp)
+                )
+            }
+        }
+
+        // Clean orange underline bar below date numeral for regular festivals (no yellow tile fill)
+        if (showFestivalUnderline) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 4.dp)
-                    .size(4.5.dp)
-                    .clip(CircleShape)
-                    .background(colors.accentHighlight)
+                    .padding(bottom = 5.dp)
+                    .width(16.dp)
+                    .height(2.6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.festivalBarOrange)
             )
         }
 
+        // Subtle reminder dot in top-left corner so it never overlaps top-right lunar icons
         if (hasReminder) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 4.dp, end = 4.dp)
-                    .size(7.dp)
+                    .align(Alignment.TopStart)
+                    .padding(top = 4.dp, start = 4.dp)
+                    .size(5.5.dp)
                     .clip(CircleShape)
-                    .background(if (isFullMaroonHoliday) colors.accent else colors.secondary)
+                    .background(if (isDarkSolidTile) colors.accentHighlight else colors.secondary)
             )
         }
+    }
+}
+
+@Composable
+private fun PurnimaMoonIcon(
+    fillColor: Color,
+    borderColor: Color,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(fillColor)
+            .border(1.3.dp, borderColor, CircleShape)
+    )
+}
+
+@Composable
+private fun AmavasyaDotIcon(
+    dotColor: Color,
+    ringColor: Color?,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(dotColor)
+            .then(
+                if (ringColor != null) Modifier.border(1.dp, ringColor, CircleShape) else Modifier
+            )
+    )
+}
+
+@Composable
+private fun EkadashiCrescentIcon(
+    color: Color,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val strokeWidth = this.size.minDimension * 0.16f
+        val r = (this.size.minDimension - strokeWidth) / 2f
+        val cx = this.size.width * 0.62f
+        val cy = this.size.height * 0.5f
+        val path = Path().apply {
+            moveTo(cx + r * 0.25f, cy - r * 0.88f)
+            cubicTo(
+                cx - r * 0.68f, cy - r * 0.55f,
+                cx - r * 0.68f, cy + r * 0.55f,
+                cx + r * 0.25f, cy + r * 0.88f
+            )
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+        )
     }
 }
 
@@ -497,71 +619,139 @@ private fun CalendarSquareDayTile(
 private fun CalendarColorLegend() {
     val colors = LocalOdiaColors.current
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = colors.surface,
-        border = BorderStroke(1.dp, colors.outline),
-        modifier = Modifier.fillMaxWidth()
+        border = BorderStroke(0.9.dp, colors.outline.copy(alpha = 0.8f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("calendar_color_legend")
     ) {
-        Row(
+        SingleLineFittingLegendRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            minGap = 6.dp
         ) {
-            LegendSwatch(bgColor = colors.holidayRed, label = stringResource(R.string.legend_holiday))
-            LegendSwatch(bgColor = colors.accent, label = stringResource(R.string.legend_festival))
-            LegendTextSwatch(textColor = colors.holidayRed, label = stringResource(R.string.legend_sunday))
-            LegendSwatch(bgColor = colors.secondary, label = stringResource(R.string.legend_reminder))
+            LegendItem(
+                label = stringResource(R.string.legend_holiday),
+                indicator = {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(colors.holidayRed)
+                    )
+                }
+            )
+            LegendItem(
+                label = stringResource(R.string.legend_festival),
+                indicator = {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(colors.festivalBarOrange)
+                    )
+                }
+            )
+            LegendItem(
+                label = stringResource(R.string.legend_sankranti),
+                indicator = {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(colors.sankrantiGreen)
+                    )
+                }
+            )
+            LegendItem(
+                label = stringResource(R.string.legend_amavasya),
+                indicator = {
+                    AmavasyaDotIcon(
+                        dotColor = colors.amavasyaInk,
+                        ringColor = null,
+                        size = 8.5.dp
+                    )
+                }
+            )
+            LegendItem(
+                label = stringResource(R.string.legend_purnima),
+                indicator = {
+                    PurnimaMoonIcon(
+                        fillColor = colors.purnimaMoonFill,
+                        borderColor = colors.purnimaMoonBorder,
+                        size = 9.5.dp
+                    )
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Places as many legend items as fit cleanly on ONE single horizontal line with even spacing.
+ * Never wraps onto a second line or clips text on narrow screens or large font scales.
+ */
+@Composable
+private fun SingleLineFittingLegendRow(
+    minGap: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Layout(
+        content = content,
+        modifier = modifier
+    ) { measurables, constraints ->
+        val minGapPx = minGap.roundToPx()
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(childConstraints) }
+
+        val fitting = mutableListOf<androidx.compose.ui.layout.Placeable>()
+        var usedWidth = 0
+        for (placeable in placeables) {
+            val needed = if (fitting.isEmpty()) placeable.width else usedWidth + minGapPx + placeable.width
+            if (needed <= constraints.maxWidth || fitting.isEmpty()) {
+                fitting.add(placeable)
+                usedWidth = needed
+            } else {
+                break
+            }
+        }
+
+        val height = fitting.maxOfOrNull { it.height } ?: 0
+        val totalItemWidth = fitting.sumOf { it.width }
+        val extraSpace = (constraints.maxWidth - totalItemWidth).coerceAtLeast(0)
+        val gap = if (fitting.size > 1) extraSpace / (fitting.size - 1) else 0
+
+        layout(constraints.maxWidth, height) {
+            var x = 0
+            for (placeable in fitting) {
+                val y = (height - placeable.height) / 2
+                placeable.placeRelative(x, y)
+                x += placeable.width + gap
+            }
         }
     }
 }
 
 @Composable
-private fun LegendSwatch(bgColor: Color, label: String) {
+private fun LegendItem(
+    label: String,
+    indicator: @Composable () -> Unit
+) {
     val colors = LocalOdiaColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.5.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(bgColor)
-        )
+        indicator()
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             color = colors.inkPrimary,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
-@Composable
-private fun LegendTextSwatch(textColor: Color, label: String) {
-    val colors = LocalOdiaColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(colors.surface)
-                .border(1.5.dp, textColor, RoundedCornerShape(3.dp))
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = textColor,
             maxLines = 1,
             softWrap = false
         )

@@ -64,6 +64,13 @@ fun FestivalsScreen(
     val colors = LocalOdiaColors.current
     val filtered = uiState.filteredFestivals
     val reminderDates = uiState.remindersByDate.keys
+    val loadedYears = uiState.allEntries.map { it.date.year }.distinct().sorted()
+    val hasMultipleYears = loadedYears.size > 1
+    val subtitleText = when {
+        loadedYears.isEmpty() -> stringResource(R.string.festivals_subtitle)
+        loadedYears.size == 1 -> "${OdiaFormatting.toOdiaDigits(loadedYears.first())} ଓଡ଼ିଆ ପଞ୍ଜିକା"
+        else -> "${OdiaFormatting.toOdiaDigits(loadedYears.first())} - ${OdiaFormatting.toOdiaDigits(loadedYears.last())} ଓଡ଼ିଆ ପଞ୍ଜିକା"
+    }
 
     Column(
         modifier = modifier
@@ -90,7 +97,7 @@ fun FestivalsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = stringResource(R.string.festivals_subtitle),
+                            text = subtitleText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.accentHighlight,
                             fontWeight = FontWeight.SemiBold
@@ -203,6 +210,7 @@ fun FestivalsScreen(
                         ) { entry ->
                             FestivalDirectoryCard(
                                 entry = entry,
+                                showYear = hasMultipleYears,
                                 hasReminder = reminderDates.contains(entry.date.isoKey),
                                 onClick = { onEntryTapped(entry.date) },
                                 onAddReminder = {
@@ -223,6 +231,7 @@ fun FestivalsScreen(
 @Composable
 private fun FestivalDirectoryCard(
     entry: OdiaDayEntry,
+    showYear: Boolean,
     hasReminder: Boolean,
     onClick: () -> Unit,
     onAddReminder: () -> Unit
@@ -302,8 +311,19 @@ private fun FestivalDirectoryCard(
                     )
                 }
 
+                val subtitleLine = buildString {
+                    append(OdiaFormatting.fullWeekdayOdia(entry.date.dayOfWeek))
+                    if (showYear) {
+                        append(" • ")
+                        append(OdiaFormatting.toOdiaDigits(entry.date.year))
+                    }
+                    if (entry.tithi.isNotBlank()) {
+                        append(" • ")
+                        append(entry.tithi)
+                    }
+                }
                 Text(
-                    text = "${OdiaFormatting.fullWeekdayOdia(entry.date.dayOfWeek)} • ${entry.tithi}",
+                    text = subtitleLine,
                     style = MaterialTheme.typography.bodyMedium,
                     fontSize = 13.5.sp,
                     color = if (isHolidayItem) colors.holidayRed.copy(alpha = 0.85f) else colors.inkSecondary,

@@ -105,7 +105,17 @@ data class OdiaColorTokens(
     val holidaySoft: Color,
     val inkPrimary: Color,
     val inkSecondary: Color,
-    val pureWhite: Color
+    val pureWhite: Color,
+    val sankrantiGreen: Color = SankrantiGreen,
+    val sankrantiGoldText: Color = SankrantiGoldText,
+    val purnimaTint: Color = PurnimaTint,
+    val purnimaMoonFill: Color = PurnimaMoonFill,
+    val purnimaMoonBorder: Color = PurnimaMoonBorder,
+    val amavasyaInk: Color = AmavasyaInk,
+    val ekadashiTint: Color = EkadashiTint,
+    val ekadashiCrescent: Color = EkadashiCrescent,
+    val festivalBarOrange: Color = FestivalBarOrange,
+    val todayOutline: Color = TempleTeal
 )
 
 private fun tokensForPalette(palette: OdiaThemePalette): OdiaColorTokens = when (palette) {

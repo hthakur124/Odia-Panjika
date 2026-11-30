@@ -91,7 +91,11 @@ data class OdiaDayEntry(
     val festival: String,
     val shubhaDin: String,
     val sunriseOverride: String = "",
-    val sunsetOverride: String = ""
+    val sunsetOverride: String = "",
+    val isGreenMark: Boolean = false,
+    val isAmavasyaMark: Boolean = false,
+    val isPurnimaMark: Boolean = false,
+    val isEkadashiMark: Boolean = false
 ) {
     val isSunday: Boolean
         get() = date.dayOfWeek == Calendar.SUNDAY ||
@@ -105,28 +109,28 @@ data class OdiaDayEntry(
         get() = shubhaDin.isNotBlank()
 
     /**
-     * Full maroon background + bold white text for gazetted/print holidays.
+     * Full maroon background + bold white text for gazetted/print holidays from Google Sheet.
      */
     val isFullMaroonHoliday: Boolean
         get() = isRedInPrint || (isHoliday && !isSunday)
 
     /**
-     * Full vibrant saffron background for festival days (when not already a maroon holiday).
+     * Festival day flag (when not already a maroon holiday).
      */
     val isFullSaffronFestival: Boolean
         get() = hasFestival && !isFullMaroonHoliday
 
     val isPurnima: Boolean
-        get() = tithi.contains("ପୂର୍ଣ୍ଣିମା")
+        get() = isPurnimaMark || tithi.contains("ପୂର୍ଣ୍ଣିମା") || festival.contains("ପୂର୍ଣ୍ଣିମା")
 
     val isAmavasya: Boolean
-        get() = tithi.contains("ଅମାବାସ୍ୟା")
+        get() = isAmavasyaMark || tithi.contains("ଅମାବାସ୍ୟା") || festival.contains("ଅମାବାସ୍ୟା")
 
     val isEkadashi: Boolean
-        get() = tithi.contains("ଏକାଦଶୀ") || festival.contains("ଏକାଦଶୀ")
+        get() = isEkadashiMark || tithi.contains("ଏକାଦଶୀ") || festival.contains("ଏକାଦଶୀ")
 
     val isSankranti: Boolean
-        get() = festival.contains("ସଂକ୍ରାନ୍ତି")
+        get() = isGreenMark || festival.contains("ସଂକ୍ରାନ୍ତି") || tithi.contains("ସଂକ୍ରାନ୍ତି")
 }
 
 data class SolarTimes(
